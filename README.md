@@ -14,7 +14,8 @@ with codes I invented, wires that give voltages, decoders and a solver. It opene
 ![The two boards from class with the bits on their wires, the scope, the log and the four locks](docs/assets/solve.webp)
 
 The photo shows our boards. The light on the wires is drawn over it: these are the bits of the simulated lock in slow
-motion. The whole solve takes 18 captures, 272,480 samples and 377 ms on the bus.
+motion. The whole solve takes 18 captures, 272,480 samples and 377 ms on the bus. The films are also
+in the [release](https://github.com/hapole0n/bus-lock/releases/latest) as mp4.
 
 ## Open it yourself
 

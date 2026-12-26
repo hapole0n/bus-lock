@@ -186,7 +186,7 @@ def film_file(shots: Sequence[Screen], path: Path, ms: int | list[int]) -> None:
 
 
 def write(shots: Sequence[Screen], path: Path, ms: int | list[int], quality: int = 80, keys: int = 30) -> None:
-    """Writes a GIF for drawings and a WebP for everything with a photo, a whole picture at least every ``keys`` frames."""
+    """Writes a GIF for drawings and a WebP for photos, there with a whole picture at least every ``keys`` frames."""
     if MP4:
         film_file(shots, MP4[0] / f"bus_lock_{path.stem}.mp4", ms)
     if path.suffix == ".gif":
@@ -263,8 +263,8 @@ def banner(path: Path) -> None:
     write(shots, path, 110)
 
 
-FRAMES = {(1, "detect"): 14, (1, "read"): 26, (1, "key"): 10, (2, "read"): 26, (2, "key"): 10, (3, "knock"): 16,
-          (3, "read"): 3, (3, "key"): 22, (4, "ask"): 10, (4, "read"): 24}  # fmt: skip
+FRAMES = {(1, "detect"): 14, (1, "read"): 23, (1, "key"): 10, (2, "read"): 23, (2, "key"): 10, (3, "knock"): 16,
+          (3, "read"): 3, (3, "key"): 22, (4, "ask"): 10, (4, "read"): 21}  # fmt: skip
 
 
 def solve_film(path: Path) -> None:
@@ -298,7 +298,7 @@ def solve_film(path: Path) -> None:
             log += _rows(step.level, step.action, message if pieces else text)
     for _ in range(24):
         shots.append(_desk(scene, scene.now(1.0), log, opened, len(shots), bench.elapsed, samples, None))
-    write(shots, path, 110, 62, keys=400)
+    write(shots, path, 110, 50, keys=400)
 
 
 def message_end(steps: Sequence) -> str:
