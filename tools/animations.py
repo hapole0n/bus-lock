@@ -185,14 +185,14 @@ def film_file(shots: Sequence[Screen], path: Path, ms: int | list[int]) -> None:
     print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
 
 
-def write(shots: Sequence[Screen], path: Path, ms: int | list[int], quality: int = 80) -> None:
-    """Writes a GIF for drawings, a WebP for everything with a photo, and says how large it is."""
+def write(shots: Sequence[Screen], path: Path, ms: int | list[int], quality: int = 80, keys: int = 30) -> None:
+    """Writes a GIF for drawings and a WebP for everything with a photo, a whole picture at least every ``keys`` frames."""
     if MP4:
         film_file(shots, MP4[0] / f"bus_lock_{path.stem}.mp4", ms)
     if path.suffix == ".gif":
         size = film.save_gif(shots, path, ms, k=2)[2]
     else:
-        size = zapisz([shot.gotowa() for shot in shots], path, ms, quality)
+        size = zapisz([shot.gotowa() for shot in shots], path, ms, quality, kmax=keys)
     print(f"{path.name}: {len(shots)} frames, {size / 1e6:.2f} MB")
 
 
@@ -298,7 +298,7 @@ def solve_film(path: Path) -> None:
             log += _rows(step.level, step.action, message if pieces else text)
     for _ in range(24):
         shots.append(_desk(scene, scene.now(1.0), log, opened, len(shots), bench.elapsed, samples, None))
-    write(shots, path, 110, 74)
+    write(shots, path, 110, 62, keys=400)
 
 
 def message_end(steps: Sequence) -> str:
