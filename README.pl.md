@@ -14,8 +14,7 @@ kody, które sam wymyśliłem, przewody dają napięcia, a do tego są dekodery 
 ![Dwie płytki z zajęć z bitami na przewodach, oscyloskop, dziennik i cztery zamki](docs/assets/solve.webp)
 
 Na zdjęciu są nasze płytki. Światło na przewodach jest dorysowane i pokazuje w zwolnieniu bity zamka z symulacji. Całe
-rozwiązanie to 18 pomiarów, 272 480 próbek i 377 ms na magistrali. Filmy są też jako mp4
-w [wydaniu](https://github.com/hapole0n/bus-lock/releases/latest).
+rozwiązanie to 18 pomiarów, 272 480 próbek i 377 ms na magistrali.
 
 ## Otwórz go samodzielnie
 
