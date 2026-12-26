@@ -1,0 +1,5 @@
+*.slx binary
+*.sr binary
+*.ipynb linguist-documentation
+coursework/** linguist-documentation
+tools/style/** linguist-vendored
