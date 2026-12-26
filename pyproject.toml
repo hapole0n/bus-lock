@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "buslock"
-version = "1.0.0"
+version = "1.1.0"
 description = "A lock with four buses (UART, SPI, CAN, Modbus RTU) in software, decoders that work on raw samples, and a solver"
 readme = "README.md"
 requires-python = ">=3.11"
