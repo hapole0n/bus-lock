@@ -1,10 +1,12 @@
 {
  "about": {
   "what": "random locks of buslock, the keys as bits on the wire; made by tools/vectors.py",
+  "seed": "the same lock: buslock solve --random SEED, or buslock play --random SEED",
+  "message": "the text without its last byte: a line feed (0A) on the UART, a zero byte on SPI and CAN; LENGTH counts this byte too",
   "uart": "wire: start bit 0, data bits from the lowest, parity bit if there is one, stop bit 1",
   "spi": "wire: the bits in the order of the clock pulses; mode = 2 * CPOL + CPHA",
   "can": "wire: from the start bit to the end of the frame, stuffed bits included, acknowledge bit pulled to 0; stuffed: places of the stuffed bits in it, counted from 0; crc: 15 bits",
-  "modbus": "question and answer in hex, both with the CRC-16, its low byte first"
+  "modbus": "question and answer in hex, both with the CRC-16, its low byte first; REGISTERS in the message counts from 1, the address in the question is one less; two letters per register, a zero byte fills the last one if needed"
  },
  "locks": [
   {

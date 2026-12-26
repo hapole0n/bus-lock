@@ -242,14 +242,21 @@ def banner(path: Path) -> None:
             now, done = scene.now(min(1.0, i / (rolling - 1))), i >= rolling
             s = base.copy()
             row_of_locks(s, place, opened + done)
-            c = s.window(236, 8, 286, 238, "scope.exe", "scope", status=[f"level {scene.level}", scene.title])
+            bar = [f"level {scene.level}", scene.title, "simulated"]
+            c = s.window(236, 8, 286, 238, "scope.exe", "scope", status=bar)
             scope(s, scene, Box(c.x + 1, c.y + 1, c.w - 2, 118), Box(c.x + 1, c.y + 120, c.w - 2, 20), now)
             screen = Box(c.x + 1, c.y + 141, c.w - 2, c.b - c.y - 142)
             s.rect(screen, BLACK)
             for k, row in enumerate(wrapped(scene.text if done else scene.heard(now), 33)[:3]):
                 code(s, screen.x + 5, screen.y + 4 + k * 14, row)
             c = s.window(
-                528, 8, 304, 238, "boards.jpg", "camera_photo", status=["left: bridge", "right: lock", "photo"]
+                528,
+                8,
+                304,
+                238,
+                "boards.jpg",
+                "camera_photo",
+                status=["left: bridge", "right: lock", "photo, light is drawn"],
             )
             finished = done and scene is scenes[-1]
             photo(s, Box(c.x + 1, c.y + 1, c.w - 2, c.h - 2), WIRING, None if finished else scene, i)
@@ -418,16 +425,17 @@ def capture_scene(capture: Capture, config: LockConfig, level: int) -> Scene:
         side = "somi" if len(found) > 1 else "simo"
         traces = [Trace(name, color, -0.8, 4.1, slot) for slot, (name, color) in enumerate(WIRES.items())]
         bit, marks = config.spi.bit_time, words(found, config.spi, side=side)
-        title, first, bits = f"SPI {config.spi.rate / 1000:g} kbit/s", found[0].start, 24
+        title, first, bits = f"SPI {config.spi.rate / 1000:g} kbit/s", found[0].start, 26
     else:
         line = config.uart if level == 1 else config.modbus
         channel = "LOCK" if "LOCK" in capture.channels else "BRIDGE"
         chars = uart.decode(capture[channel], capture.rate, line, LOGIC)
         traces = [Trace(channel, GREEN if channel == "LOCK" else CYAN)]
         bit, marks, title, first, bits = line.bit_time, characters(chars), f"UART {line}", chars[0].start, 44
+    lead = 5.5 if level == 2 else 2  # with four lines the first pulse stands to the right of their names
     extra = bits * bit
     moved = [replace(m, begin=m.begin + extra, end=m.end + extra) for m in marks]
-    now = extra + first + (bits - 2) * bit
+    now = extra + first + (bits - lead) * bit
     return Scene(level, title, padded(capture, extra), traces, moved, bits * bit / 10, now, now, bit=bit,
                  answer=level == 3 and reading.frame.id == config.answer_id)  # fmt: skip
 

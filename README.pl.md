@@ -11,10 +11,12 @@ W listopadzie 2026 w trzyosobowym zespole otworzyliśmy zamek zrobiony z płytki
 SPI, CAN i Modbus RTU, a każdy podaje swój klucz i ustawienia następnego. Tutaj to samo ćwiczenie jest programem: zamek ma
 kody, które sam wymyśliłem, przewody dają napięcia, a do tego są dekodery i solver. Otworzył 2400 z 2400 losowych zamków.
 
+Płytki na zdjęciu są prawdziwe. Światło na przewodach jest dorysowane, a sygnały na oscyloskopie pochodzą z symulacji.
+
 ![Dwie płytki z zajęć z bitami na przewodach, oscyloskop, dziennik i cztery zamki](docs/assets/solve.webp)
 
-Na zdjęciu są nasze płytki. Światło na przewodach jest dorysowane i pokazuje w zwolnieniu bity zamka z symulacji. Całe
-rozwiązanie to 18 pomiarów, 272 480 próbek i 377 ms na magistrali.
+Światło pokazuje w zwolnieniu bity zamka z symulacji. Całe rozwiązanie to 18 pomiarów, 272 480 próbek i 377 ms
+na magistrali.
 
 ## Otwórz go samodzielnie
 
@@ -94,7 +96,8 @@ Ramka `3E9#1F` ma 52 bity, a na przewodach jest ich 56.
 
 Z naszym ustawieniem z zajęć bit jest czytany w 60 % długości, a zegar nadajnika może się różnić od -3,4 do +3,5 %. Typowe
 87,5 % zostawia więcej czasu na długie kable, ale dopuszcza tylko od -1,1 do +3,3 %. Notatnik
-[can_frame_from_samples.ipynb](notebooks/can_frame_from_samples.ipynb) wykonuje każdy krok w kilku linijkach kodu.
+[can_frame_from_samples.ipynb](notebooks/can_frame_from_samples.ipynb) wykonuje każdy krok w kilku linijkach kodu. Uruchamia
+się go po `pip install -e ".[assets]"` poleceniem `jupyter execute notebooks/can_frame_from_samples.ipynb`.
 
 ## Na zajęciach i tutaj
 

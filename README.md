@@ -11,10 +11,12 @@ In November 2026 our team of three opened a lock made of a TI LaunchPad board. I
 Modbus RTU, and every level sends its key and the settings of the next one. Here is that exercise in software: a lock
 with codes I invented, wires that give voltages, decoders and a solver. It opened 2,400 of 2,400 random locks.
 
+The boards in the photo are real. The light on their wires is drawn, and the signals on the scope are simulated.
+
 ![The two boards from class with the bits on their wires, the scope, the log and the four locks](docs/assets/solve.webp)
 
-The photo shows our boards. The light on the wires is drawn over it: these are the bits of the simulated lock in slow
-motion. The whole solve takes 18 captures, 272,480 samples and 377 ms on the bus.
+The light shows the bits of the simulated lock in slow motion. The whole solve takes 18 captures, 272,480 samples and
+377 ms on the bus.
 
 ## Open it yourself
 
@@ -93,7 +95,8 @@ The frame `3E9#1F` has 52 bits, on the wire there are 56.
 
 With our setting from class a bit is read at 60 % of its length, and the clock of the sender may be off by -3.4 to +3.5 %.
 The usual 87.5 % leaves more time for long cables and allows only -1.1 to +3.3 %. The notebook
-[can_frame_from_samples.ipynb](notebooks/can_frame_from_samples.ipynb) does each step in a few lines of code.
+[can_frame_from_samples.ipynb](notebooks/can_frame_from_samples.ipynb) does each step in a few lines of code. To run it:
+`pip install -e ".[assets]"`, then `jupyter execute notebooks/can_frame_from_samples.ipynb`.
 
 ## In class and here
 
