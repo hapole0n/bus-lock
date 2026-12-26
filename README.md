@@ -176,5 +176,8 @@ matlab/        the PC script from class, with two examples in its comments repla
 Course: Integration of Systems (project), master's degree, Lublin University of Technology, November 2026.
 Team in class: Oleh Kropyva, Illia Lipsha, Ihor Paukov.
 
+The files in `coursework/` were put into git in December 2026 and each commit carries the date of its file; everything else
+carries the day on which it was written, the MATLAB script from class the day on which its examples were replaced.
+
 Code: [MIT](LICENSE). Recordings: public domain. Fonts in the pictures: Liberation and VT323, SIL Open Font License.
 Contact: [mail@kropyva.com](mailto:mail@kropyva.com)

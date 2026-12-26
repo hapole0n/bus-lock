@@ -180,5 +180,8 @@ matlab/        skrypt na komputer z zajęć, w komentarzach zmieniłem dwa przyk
 Przedmiot: Integracja układów (projekt), studia magisterskie, Politechnika Lubelska, listopad 2026.
 Zespół na zajęciach: Oleh Kropyva, Illia Lipsha, Ihor Paukov.
 
+Pliki z `coursework/` trafiły do gita w grudniu 2026, a każdy commit ma datę swojego pliku; wszystko inne ma datę dnia,
+w którym powstało, a skrypt MATLAB z zajęć datę dnia, w którym zamieniłem w nim przykłady.
+
 Kod: [MIT](LICENSE). Nagrania: domena publiczna. Czcionki na obrazach: Liberation i VT323, licencja SIL Open Font.
 Kontakt: [mail@kropyva.com](mailto:mail@kropyva.com)
