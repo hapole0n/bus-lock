@@ -1,0 +1,23 @@
+# The built-in lock. All keys and texts here were made up for this program.
+# Copy the file, change what you like and play with it: buslock play --lock my_lock.toml
+
+[uart]                          # level 1: the only settings the player knows from the start
+line = "9600 8E1"
+key = 0x5C
+
+[spi]                           # level 2
+rate = 500000
+mode = 1                        # clock idles low, data is read on the falling edge
+key = 0x26
+
+[can]                           # level 3
+rate = 250000
+knock = "3E9#1F"                # the lock is silent until this frame arrives
+answer = 0x35B                  # identifier of its answer
+key = "51A#534553414D453432"
+
+[modbus]                        # level 4
+line = "9600 8E1"
+slave = 23
+first = 12                      # number of the first holding register, its address is 11
+text = "The last lock is open. Good work."
