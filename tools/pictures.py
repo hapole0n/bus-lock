@@ -41,7 +41,7 @@ def protocols() -> None:
     okno(figure, ASSETS / "modbus.png", "level 4, Modbus RTU", "scope", ["9600 8E1", "a question for three registers"])
 
 
-def robustness(results: dict) -> None:
+def noise_and_clock(results: dict) -> None:
     """How much noise and how wrong a clock the decoders survive, against the limits from theory."""
     fig, (left, right) = plt.subplots(1, 2, figsize=(8.2, 3.5), width_ratios=(1.15, 1))
     noise = results["noise"]
@@ -75,7 +75,7 @@ def robustness(results: dict) -> None:
     right.invert_yaxis()
     right.grid(axis="y", visible=False)
     right.set(title="Clock error with nothing lost", xlabel="%, red: limit from the formula", xlim=(-6, 6))
-    okno(fig, ASSETS / "robustness.png", "robustness.csv", "chart",
+    okno(fig, ASSETS / "noise_and_clock.png", "noise_and_clock.csv", "chart",
          ["1000 characters or 100 frames per point on the left", "data: results.json"])  # fmt: skip
 
 
@@ -136,7 +136,7 @@ def main() -> None:
     results = json.loads((ROOT / "results.json").read_text(encoding="utf-8"))
     ASSETS.mkdir(parents=True, exist_ok=True)
     protocols()
-    robustness(results)
+    noise_and_clock(results)
     spi_clock(results)
     stand()
     for path in sorted(ASSETS.glob("*.png")):

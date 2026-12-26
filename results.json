@@ -598,7 +598,7 @@
      0.4667
     ],
     "all_read_from": -0.0338,
-    "all_read_to": 0.0375,
+    "all_read_to": 0.035,
     "guaranteed": 0.02
    },
    "same with SJW 4": {
@@ -998,8 +998,8 @@
    ]
   },
   "all_correct_up_to": {
-   "uart": 1.35,
-   "uart, one sample per bit": 0.45,
+   "uart": 1.2,
+   "uart, one sample per bit": 0.35,
    "can, pair": 0.85,
    "can, one wire": 0.25
   }

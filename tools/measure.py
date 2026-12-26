@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -115,6 +116,17 @@ def _share(sent: bytes, received: bytes) -> float:
     return sum(a == b for a, b in zip(sent, received, strict=False)) / len(sent)
 
 
+def _reach(places: Sequence[float], share: Sequence[float]) -> tuple[float, float]:
+    """The range around zero, or upwards from zero, in which nothing at all is lost."""
+    middle = min(range(len(places)), key=lambda i: abs(places[i]))
+    low = high = middle
+    while low > 0 and share[low - 1] == 1.0:
+        low -= 1
+    while high + 1 < len(share) and share[high + 1] == 1.0:
+        high += 1
+    return round(float(places[low]), 4), round(float(places[high]), 4)
+
+
 def uart_clock(points: int) -> dict[str, object]:
     """Share of correct characters against the clock error, for two formats, with the limit from the bit count."""
     rng, errors = np.random.default_rng(1), np.linspace(-0.07, 0.07, points)
@@ -126,11 +138,11 @@ def uart_clock(points: int) -> dict[str, object]:
         for error in errors:
             chars = uart.decode(uart_line(data, line, 1 + error, 0.05, rng), 9600 * 20, line)
             good.append(sum(c.ok and c.value == v for c, v in zip(chars, data, strict=False)) / len(data))
-        fine = [float(e) for e, g in zip(errors, good, strict=True) if g == 1.0]
+        low, high = _reach(errors, good)
         curves[shape] = {
             "share": [round(g, 4) for g in good],
-            "all_correct_from": round(min(fine), 4),
-            "all_correct_to": round(max(fine), 4),
+            "all_correct_from": low,
+            "all_correct_to": high,
             "limit": round(0.5 / (line.char_bits - 0.5), 4),
         }
     return {"errors": [round(float(e), 4) for e in errors], "formats": curves}
@@ -156,13 +168,13 @@ def can_clock(points: int, frames: int) -> dict[str, object]:
                 line = Line.from_bits(bits, clock.bit_time * (1 + error))
                 volts = line.volts(5e6, -2.0, 0.0, 0.05 * clock.bit_time)
                 good += [r.frame for r in can.decode(volts, 5e6, clock, can.DIFFERENTIAL)] == [frame]
-            share.append(round(good / frames, 4))
+            share.append(good / frames)
         setting = timing.CanSetting(200e6, 1, clock.tseg1, clock.tseg2, clock.sjw)
-        fine = [float(e) for e, g in zip(errors, share, strict=True) if g == 1.0]
+        low, high = _reach(errors, share)
         result[name] = {
-            "share": share,
-            "all_read_from": round(min(fine), 4),
-            "all_read_to": round(max(fine), 4),
+            "share": [round(g, 4) for g in share],
+            "all_read_from": low,
+            "all_read_to": high,
             "guaranteed": round(2 * setting.clock_tolerance(), 4),
         }
     return {"errors": [round(float(e), 4) for e in errors], "timings": result}
@@ -199,9 +211,7 @@ def noise(points: int, messages: int, frames: int) -> dict[str, object]:
             single += [r.frame for r in can.decode(noisy["CANL"], 5e6, clock, one)] == [frame]
         curves["can, pair"].append(pair / len(sent))
         curves["can, one wire"].append(single / len(sent))
-    limits = {}
-    for name, curve in curves.items():
-        limits[name] = round(max((float(s) for s, g in zip(levels, curve, strict=True) if g == 1.0), default=0.0), 3)
+    limits = {name: _reach(levels, curve)[1] for name, curve in curves.items()}
     return {
         "volts_rms": [round(float(s), 3) for s in levels],
         "share": {n: [round(g, 4) for g in c] for n, c in curves.items()},
@@ -312,7 +322,7 @@ def class_settings() -> dict[str, object]:
 
 
 def crosscheck() -> dict[str, object] | None:
-    """Summary of tools/crosscheck_sigrok.py, when it was run."""
+    """Summary of tools/crosscheck_sigrok.py. Without a new run of it the old numbers stay."""
     path = ROOT / "build" / "crosscheck.json"
     if not path.exists():
         return None
@@ -359,11 +369,12 @@ def main() -> None:
         options.error(f"unknown part {', '.join(unknown)}, known are {', '.join(parts)}")
     target = ROOT / "build" / "quick.json" if few else ROOT / "results.json"
     target.parent.mkdir(exist_ok=True)
-    results: dict[str, object] = {"how": "python tools/measure.py"}
-    if args.only and target.exists():
-        results |= json.loads(target.read_text(encoding="utf-8"))
+    results: dict[str, object] = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
+    results["how"] = "python tools/measure.py"
     for name in args.only or parts:
-        results[name] = parts[name]()
+        value = parts[name]()
+        if value is not None:
+            results[name] = value
     target.write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
     summary = {k: v for k, v in results.items() if k in ("built_in_lock", "recordings", "can_wrong_bits", "tests")}
     print(json.dumps(summary, indent=1))
