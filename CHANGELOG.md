@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0 (2026-12-26)
+
+The program is the same, this version shows it better.
+
+- New films: the solver beside the photo of the real boards with the bits on their wires, and a game of `buslock play`.
+- New banner with the same photo. One large picture with coloured fields for each protocol.
+- A list of the wires on the photo with the pins from our Simulink settings.
+- `docs/vectors.json`: the keys of twelve random locks as bits on the wire, for programs in other languages.
+- Shorter README, films and photos first. It says how the files in `coursework/` got their dates.
+- 448 tests.
+
 ## 1.0.0 (2026-12-26)
 
 First release.

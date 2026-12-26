@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import argparse
 import io
 import re
+import subprocess
 import sys
 import textwrap
 from collections.abc import Sequence
 from dataclasses import replace
 from itertools import groupby
+from math import gcd
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "style"))
@@ -145,8 +148,47 @@ def row_of_locks(s: Screen, box: Box, opened: int, size: int = 64) -> None:
         s.text(cell.x + cell.w // 2, cell.y + size + 5, name, font, BLACK if k <= opened else SHADOW, anchor="ma")
 
 
+MP4: list[Path] = []
+"""The folder for films in full quality, set by ``--mp4``."""
+
+
+def film_file(shots: Sequence[Screen], path: Path, ms: int | list[int]) -> None:
+    """The same frames as H.264 for the release. ``ffmpeg`` is needed."""
+    times = [ms] * len(shots) if isinstance(ms, int) else ms
+    beat = gcd(*times)
+    size = f"{shots[0].w * 2}x{shots[0].h * 2}"
+    command = [
+        "ffmpeg",
+        "-y",
+        "-v",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        size,
+        "-r",
+        f"1000/{beat}",
+        "-i",
+        "-",
+    ]
+    command += ["-vf", "fps=20", "-c:v", "libx264", "-crf", "20", "-preset", "medium", "-pix_fmt", "yuv420p"]
+    command += ["-movflags", "+faststart", "-map_metadata", "-1", "-threads", "1", str(path)]
+    with subprocess.Popen(command, stdin=subprocess.PIPE) as pipe:
+        for shot, time in zip(shots, times, strict=True):
+            picture = shot.gotowa().tobytes() if isinstance(shot, Ostry) else shot.big(2).tobytes()
+            for _ in range(time // beat):
+                pipe.stdin.write(picture)
+    if pipe.returncode:
+        raise RuntimeError("ffmpeg failed")
+    print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
+
+
 def write(shots: Sequence[Screen], path: Path, ms: int | list[int], quality: int = 80) -> None:
     """Writes a GIF for drawings, a WebP for everything with a photo, and says how large it is."""
+    if MP4:
+        film_file(shots, MP4[0] / f"bus_lock_{path.stem}.mp4", ms)
     if path.suffix == ".gif":
         size = film.save_gif(shots, path, ms, k=2)[2]
     else:
@@ -244,7 +286,10 @@ def solve_film(path: Path) -> None:
                 line = text if last or not scene.letters else scene.heard(now)
                 line = line if last or step.action != "detect" else "measuring the time between edges"
             rows = _rows(step.level, step.action, line)
-            clock = step.capture.start - power_on + (now if scene.begin < scene.end else step.capture.duration)
+            passed = now if scene.begin < scene.end else step.capture.duration
+            if step.action == "ask":  # the capture goes on with the answer, which is the next scene
+                passed = scene.marks[-1].end - scene.span
+            clock = step.capture.start - power_on + passed
             shot = i + 6 if pieces else i
             shots.append(_desk(scene, now, [*log, *rows], opened, len(shots), clock, samples, shot))
         samples += step.capture.samples * len(step.capture.channels) if step.action != "ask" else 0
@@ -358,7 +403,7 @@ def play_film(path: Path) -> None:
 def _shade(row: str) -> Color:
     if row.startswith("*"):
         return GOLD
-    return CYAN if row.startswith("->") else DIM if row.startswith("You are") else GREEN
+    return CYAN if row.startswith("->") else GREEN
 
 
 def capture_scene(capture: Capture, config: LockConfig, level: int) -> Scene:
@@ -558,10 +603,16 @@ def _checks(s: Screen, b: Box, seen: Sequence, reading: can.CanReading, register
 
 
 def main() -> None:
-    """Writes all three files, or only the ones that are named."""
+    """Writes all films, or only the ones that are named. ``--mp4 DIR`` writes them once more for the release."""
     films = {"banner.webp": banner, "solve.webp": solve_film, "play.webp": play_film, "can_decode.gif": can_film}
     target = Path(__file__).resolve().parents[1] / "docs" / "assets"
-    for name in sys.argv[1:] or films:
+    options = argparse.ArgumentParser(description=main.__doc__)
+    options.add_argument("films", nargs="*", help=", ".join(films))
+    options.add_argument("--mp4", type=Path)
+    args = options.parse_args()
+    if args.mp4:
+        MP4.append(args.mp4)
+    for name in args.films or films:
         films[name](target / name)
 
 

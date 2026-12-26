@@ -1,6 +1,6 @@
 **English** | [Polski](README.pl.md)
 
-![Bus Lock: a scope reads UART, SPI, CAN and Modbus while four locks open one after another](docs/assets/banner.gif)
+![Bus Lock: four locks open one after another, a scope shows the frames, the same bits run over the wires of the two real boards](docs/assets/banner.webp)
 
 [![CI](https://github.com/hapole0n/bus-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/hapole0n/bus-lock/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-000080)](LICENSE)
@@ -8,20 +8,37 @@
 [![TI C2000 and Simulink](https://img.shields.io/badge/TI%20C2000-Simulink-d02020)](coursework)
 
 In November 2026 our team of three opened a lock made of a TI LaunchPad board. It has four levels, UART, SPI, CAN and
-Modbus RTU, and every level sends a message with its key and the settings of the next one.
-This repository is a software version of that exercise: a lock with keys I invented, wires that give voltages, decoders that
-start from the samples, and a solver. It opened 2,400 of 2,400 random locks on good and bad wires.
+Modbus RTU, and every level sends its key and the settings of the next one. Here is that exercise in software: a lock
+with codes I invented, wires that give voltages, decoders and a solver. It opened 2,400 of 2,400 random locks.
 
-![The whole solve: waveform, decoded bytes, log and the four locks](docs/assets/solve.gif)
+![The two boards from class with the bits on their wires, the scope, the log and the four locks](docs/assets/solve.webp)
 
-The film shows one run of the solver: 18 captures, 272,480 samples, 377 ms on the bus.
+The photo shows our boards. The light on the wires is drawn over it: these are the bits of the simulated lock in slow
+motion. The whole solve takes 18 captures, 272,480 samples and 377 ms on the bus.
+
+## Open it yourself
+
+![buslock play: a random lock is opened in the terminal, with the last capture and the wires in use](docs/assets/play.webp)
+
+```bash
+git clone https://github.com/hapole0n/bus-lock.git
+cd bus-lock
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+buslock play --random 7              # the game from the film, hint and help explain it
+buslock solve                        # the solver opens the built-in lock and prints every step
+buslock scope can --png can.png      # an annotated waveform of level 3
+buslock decode tests/captures/modbus/wizmodbus.sr modbus --line "9600 8N1"
+buslock serve                        # the lock on TCP port 7000
+pytest
+```
 
 ## Results
 
 | What was checked | Result |
 |---|---|
 | Random locks opened: no noise, 0.05 V, 0.3 V, 0.5 V, clock 1 % slow, 1 % fast, moving edges, 8 samples per bit | 2,400 of 2,400 |
-| Recordings of an STM32 board: UART speed and format found without help, 1200 to 921600 baud | 15 of 15 |
+| Recordings of an STM32 board: UART speed and format found from the signal, 1200 to 921600 baud | 15 of 15 |
 | Recordings of an ATmega32: a counter over SPI in all four clock modes | 25,416 words, 0 jumps |
 | Recordings of an MCP2515 board: CAN with 11 and 29 bit identifiers | 22 frames, all checksums correct |
 | Recordings of three Modbus RTU devices | 136 frames, all checksums correct |
@@ -29,19 +46,58 @@ The film shows one run of the solver: 18 captures, 272,480 samples, 377 ms on th
 | One wrong bit in a CAN frame, from the identifier to the checksum | 20,912 cases, 0 missed |
 | Clock settings from class against the formulas | 6 of 6 equal |
 
-The recordings are not mine, they come from the public domain collection
-[sigrok-dumps](tests/captures/README.md). Three of them give a different result than sigrok. In two SPI files sigrok drops
-words because chip select rises in the same sample as the last clock edge; the counter in the data shows that no word is
-missing in my output. The third is an NMEA 2000 bus with only two samples per bit: I read 97 of 113 frames, sigrok 11.
+The recordings come from the public domain collection [sigrok-dumps](tests/captures/README.md), I did not make them. In
+three of them sigrok gives a different result. In two SPI files it drops words because chip select rises in the same sample
+as the last clock edge; the counter in the data shows that none is missing in my output. The third is an NMEA 2000 bus with
+two samples per bit: I read 97 of 113 frames, sigrok 11.
 
 ![Noise and clock error that the decoders survive](docs/assets/noise_and_clock.png)
 
-A UART decoder that takes one sample per bit is free of mistakes up to 0.35 V RMS of noise. Mine takes the mean over the
-bit and gets to 1.2 V. On CAN the second wire moves that border from 0.25 V to 0.85 V. With our CAN setting from class a bit
-is read at 60 % of its length, and the clock of the sender may be off by -3.4 to +3.5 %. The usual point at 87.5 % leaves
-more time for long cables and allows only -1.1 to +3.3 %.
+With one sample per bit a UART decoder is free of mistakes up to 0.35 V RMS of noise. Mine takes the mean over the bit and
+gets to 1.2 V. On CAN the second wire moves the border from 0.25 V to 0.85 V.
+
+## The four levels
+
+**1. UART.** The lock repeats its message. The solver measures the time between edges, finds the speed and the format,
+waits for two equal copies and sends one byte as the key.
+
+![Two UART characters with start, data, parity and stop bits](docs/assets/uart.png)
+
+**2. SPI.** The lock is the peripheral: a character leaves it only while the bridge gives the clock.
+
+![Two SPI words on four wires with the edges on which the bits are read](docs/assets/spi.png)
+
+**3. CAN.** The lock is silent until the right frame arrives, then it sends its message eight bytes at a time.
+
+![A CAN frame with coloured fields, the stuffed bits are red](docs/assets/can.png)
+
+**4. Modbus RTU.** The last text lies in holding registers, two letters in each. The lock opens when all of them are read.
+
+![A Modbus question for three registers and the answer](docs/assets/modbus.png)
+
+## A CAN frame, bit by bit
+
+![A CAN frame is read bit by bit, stuffed bits are dropped, the checksum grows](docs/assets/can_decode.gif)
+
+The frame `3E9#1F` has 52 bits, on the wire there are 56.
+
+1. A 0 pulls CANH up and CANL down, a 1 leaves both at 2.5 V. I take the difference: above 0.9 V it is 0, below 0.5 V it
+   is 1, between them the last level stays. Noise that is the same on both wires disappears.
+2. CAN has no clock wire. Every edge from 1 to 0 moves the clock of the receiver by the error it saw, at most by SJW.
+   Without that a sender that is 1 % slow would be read at the wrong place after about 60 bits, and a frame with 8 bytes
+   has more than 100.
+3. After five equal bits the sender adds a stuffed bit of the opposite value, so that edges always come. The receiver
+   drops it. Six equal bits are an error.
+4. All bits up to the last data bit go through the CRC register of 15 bits. It ends at `4BE5`, the value that the sender
+   put into the frame, so the receiver pulls the acknowledge bit to 0.
+
+With our setting from class a bit is read at 60 % of its length, and the clock of the sender may be off by -3.4 to +3.5 %.
+The usual 87.5 % leaves more time for long cables and allows only -1.1 to +3.3 %. The notebook
+[can_frame_from_samples.ipynb](notebooks/can_frame_from_samples.ipynb) does each step in a few lines of code.
 
 ## In class and here
+
+![The two boards, the list of the wires and the Simulink model of the bridge](docs/assets/stand.png)
 
 | | In class, on boards | Here, in software |
 |---|---|---|
@@ -52,50 +108,6 @@ more time for long cables and allows only -1.1 to +3.3 %.
 | Result | all four levels in two classes | the table above |
 
 The passwords and messages of the real lock are not in this repository, because other students will get the same exercise.
-
-![The two boards, the Simulink model of the bridge, and the clock settings computed again](docs/assets/stand.png)
-
-## How it works
-
-```mermaid
-flowchart LR
-  L["lock"] -- "edges" --> W["wires: noise, slow edges, clock error"]
-  W -- "samples in volts" --> D["decoders: UART, SPI, CAN, Modbus"]
-  D -- "bytes, frames, errors" --> S["solver"]
-  S -- "key, next settings" --> L
-```
-
-1. **UART** 9600 8E1. The lock repeats its message. The solver measures the time between edges, finds the speed and the
-   format, reads two equal copies and sends one byte as the key.
-2. **SPI** 500 kbit/s. The lock is the peripheral, a character leaves it only while the bridge gives the clock.
-3. **CAN** 250 kbit/s. The lock is silent until the right frame arrives, then it sends its message eight bytes at a time.
-4. **Modbus RTU**. The last text lies in holding registers and comes out when all of them are read.
-
-| ![UART characters with start, parity and stop bits](docs/assets/uart.png) | ![SPI words with the read edges](docs/assets/spi.png) |
-|---|---|
-| ![CAN frame with stuffed bits in red](docs/assets/can.png) | ![Modbus question and answer](docs/assets/modbus.png) |
-
-## A CAN frame, bit by bit
-
-![A CAN frame is read bit by bit, stuffed bits are dropped, the checksum grows](docs/assets/can_decode.gif)
-
-The frame `3E9#1F` has 52 bits, on the wire there are 56.
-
-1. A 0 pulls CANH up and CANL down, a 1 leaves both at 2.5 V. I take the difference: above 0.9 V it is 0, below 0.5 V it
-   is 1, between them the last level stays. Noise that is the same on both wires disappears.
-2. CAN has no clock wire. The first edge from 1 to 0 starts the frame and the receiver counts bit times. Every later edge
-   from 1 to 0 moves its clock by the error it saw, at most by SJW. Without that a sender that is 1 % slow would be read at
-   the wrong place after about 60 bits, and a frame with 8 bytes has more than 100.
-3. After five equal bits the sender adds a stuffed bit of the opposite value, so that edges always come. The receiver drops
-   it (red in the film) and counts it as the first bit of the next run. Six equal bits are an error.
-4. Without the stuffed bits every field has its place: 11 bits of identifier, 3 flags, 4 bits of length, the data and 15
-   bits of checksum.
-5. All bits up to the last data bit go through the CRC register of 15 bits. It ends at `4BE5`, the same value that the
-   sender put into the frame.
-6. The sender leaves the acknowledge bit at 1. A receiver that computed the same checksum pulls it to 0.
-
-The notebook [can_frame_from_samples.ipynb](notebooks/can_frame_from_samples.ipynb) does each step with a few lines of code
-and ends with a frame of the MCP2515 board.
 
 ## What went wrong and what I changed
 
@@ -110,57 +122,30 @@ and ends with a frame of the MCP2515 board.
 | Code, scope | The automatic threshold cut a silent line into two levels and read random words out of noise | A line without two clear levels has no edges |
 | Code, SPI | SPI has no checksum, so a message with one wrong letter was accepted | The solver waits for two equal copies |
 | Code, CAN | The bridge acknowledged a frame, decoded the samples again and then lost it in strong noise | The data come from the reading that gave the acknowledge |
+| Test vectors | My first file held the addresses of the Modbus registers instead of their values | The test lets the lock answer on simulated wires and compares the bytes |
 
 ![SPI rates for every divider of the clock](docs/assets/spi_clock.png)
 
-## Run it
-
-```bash
-git clone https://github.com/hapole0n/bus-lock.git
-cd bus-lock
-python3 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-buslock solve                        # opens the built-in lock and prints every step
-buslock play --random 7              # open a random lock yourself, help lists the commands
-buslock scope can --png can.png      # an annotated waveform of level 3
-buslock decode tests/captures/modbus/wizmodbus.sr modbus --line "9600 8N1"
-buslock serve                        # the lock on TCP port 7000
-pytest
-```
-
-Level 2 in `buslock play`: 56 empty words bring the message, then the key goes back.
-
-```text
-bridge> spi 00 x 56
-<- 4b 45 59 3d 32 36 3b 20 4e 45 58 54 3d 43 41 4e | KEY=26; NEXT=CAN
-<- 3b 20 52 41 54 45 3d 32 35 30 30 30 30 3b 20 4b | ; RATE=250000; K
-<- 4e 4f 43 4b 3d 33 45 39 23 31 46 3b 20 4c 49 53 | NOCK=3E9#1F; LIS
-<- 54 45 4e 3d 33 35 42 00                         | TEN=35B.
-KEY=26; NEXT=CAN; RATE=250000; KNOCK=3E9#1F; LISTEN=35B.
-bridge> spi 26
-<- 00                                              | .
-* the LED blinks 3 times
-```
-
-`serve` speaks plain bytes on levels 1 and 2, SLCAN on level 3 and Modbus RTU on level 4. The tests open it with a socket,
-with python-can (`slcan`, `socket://127.0.0.1:7000`) and with pymodbus. `buslock config > my.toml` writes a lock file to edit.
-
-The measured numbers above are in `results.json`, and `python tools/measure.py` measures them again in about ten minutes.
-The comparison with sigrok is a separate step, `tools/crosscheck_sigrok.py` says how to run it. The pictures come from
-`pip install -e ".[assets]"` and `python tools/make_assets.py`.
-
-## Structure
+## Files and other programs
 
 ```text
 src/buslock/   wave, digitize: edges, volts, samples        uart, spi, can, modbus, crc: coders and decoders
                lock, bench, solver: the exercise            timing: dividers of the C2000 modules
                scope, files, server, play, cli: pictures, .sr .csv .vcd, TCP port, game, commands
-tests/         399 tests and the recordings of real devices
-tools/         measurements, comparison with sigrok, pictures
+tests/         448 tests and the recordings of real devices
+tools/         measurements, comparison with sigrok, pictures and films, test vectors
+docs/          vectors.json: the keys of twelve random locks as bits, to test coders in other languages
 notebooks/     one CAN frame from samples to checksum
 coursework/    what we used in class: two Simulink models, their settings, a photo
 matlab/        the PC script from class, with two examples in its comments replaced
 ```
+
+`buslock serve` speaks plain bytes on levels 1 and 2, SLCAN on level 3 and Modbus RTU on level 4. The tests open it with a
+socket, with python-can and with pymodbus. `buslock config > my.toml` writes a lock file to edit.
+
+The numbers above are in `results.json`, `python tools/measure.py` measures them again in about ten minutes. The comparison
+with sigrok is a separate step, see `tools/crosscheck_sigrok.py`. `pip install -e ".[assets]"` and
+`python tools/make_assets.py` draw the pictures and the films.
 
 ## Limitations
 

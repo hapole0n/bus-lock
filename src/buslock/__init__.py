@@ -6,7 +6,7 @@ from buslock.lock import Lock
 from buslock.solver import LockError, Result, Solver, Step, solve
 from buslock.wave import Capture, Line
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "Bench",
