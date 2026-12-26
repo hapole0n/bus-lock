@@ -150,6 +150,6 @@ async def run(bench: Bench, host: str, port: int, speed: float, log: Callable[[s
     """Serves until the program is stopped."""
     bridge = BridgeServer(bench, speed, log)
     server = await bridge.start(host, port)
-    log(f"the bridge listens on {host}:{server.sockets[0].getsockname()[1]}, the LED blinks {bench.led} times")
+    log(f"the bridge listens on {host}:{server.sockets[0].getsockname()[1]}, the lock is on level {bench.led}")
     async with server:
         await server.serve_forever()
