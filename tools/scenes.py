@@ -27,6 +27,8 @@ FIELD_COLORS = {
     "CRC_DEL": STEEL, "ACK": GREEN, "ACK_DEL": STEEL, "EOF": STEEL,
 }  # fmt: skip
 WIRES = {"CS": PINK, "CLK": GOLD, "SIMO": CYAN, "SOMI": GREEN}
+CANH, CANL = (255, 104, 88), (255, 214, 70)
+"""The colours of the two CAN wires on the photo."""
 DIVISIONS = 10
 
 
@@ -66,6 +68,10 @@ class Scene:
     end: float
     text: str = ""
     letters: Sequence[float] = field(default_factory=tuple)
+    answer: bool = False
+    """True for CAN frames that the lock sends."""
+    bit: float = 0.0
+    """Seconds per bit, 0 for the speeds of the built-in lock."""
 
     @property
     def span(self) -> float:
@@ -91,7 +97,8 @@ def padded(capture: Capture, seconds: float) -> Capture:
     rng, count = np.random.default_rng(0), int(seconds * capture.rate)
     channels = {}
     for name, volts in capture.channels.items():
-        before, after = (np.mean(part) + rng.normal(0, np.std(part), count) for part in (volts[:40], volts[-40:]))
+        noise = 1.05 * np.median(np.abs(np.diff(volts)))  # the median does not see the edges
+        before, after = (np.mean(part) + rng.normal(0, noise, count) for part in (volts[:5], volts[-5:]))
         channels[name] = np.concatenate([before, volts, after]).astype(np.float32)
     return Capture(capture.rate, channels, capture.start)
 
@@ -172,11 +179,11 @@ def _can(step: Step, per_division: float, text: str = "") -> Scene:
     clock = step.settings
     (reading,) = can.decode(can.difference(step.capture), step.capture.rate, clock, can.DIFFERENTIAL)
     extra = DIVISIONS * per_division
-    traces = [Trace("CANH", GOLD, 1.0, 4.0), Trace("CANL", CYAN, 1.0, 4.0)]
+    traces = [Trace("CANH", CANH, 1.0, 4.0), Trace("CANL", CANL, 1.0, 4.0)]
     middle = extra + (reading.start + reading.end) / 2 + extra / 2
     return Scene(
         step.level, "CAN 250 kbit/s", padded(step.capture, extra), traces, fields(reading, extra), per_division,
-        middle, middle, text,
+        middle, middle, text, answer=step.action == "read",
     )  # fmt: skip
 
 

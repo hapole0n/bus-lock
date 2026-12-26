@@ -4,41 +4,221 @@ from __future__ import annotations
 
 import json
 import sys
+from itertools import groupby
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "style"))
 
-from okna import BLACK, GREEN, Box, Image, Screen  # noqa: E402
+from okna import LIGHT, WHITE, Box, Image, Screen  # noqa: E402
+from ostre import Ostry  # noqa: E402
+from scenes import (  # noqa: E402
+    BLACK,
+    CANH,
+    CANL,
+    CYAN,
+    FIELD_COLORS,
+    GOLD,
+    GREEN,
+    INDIGO,
+    SEA,
+    STEEL,
+    VIOLET,
+    WIRES,
+    Color,
+    solve,
+)
+from scenes import RED as RED_BIT  # noqa: E402
+from wires import lit  # noqa: E402
 from wykres import CRUST, GRAY, NAVY, RED, okno, plt  # noqa: E402
 
-from buslock import scope, timing  # noqa: E402
+from buslock import can, spi, uart  # noqa: E402
 from buslock.bench import Bench, Wiring  # noqa: E402
-from buslock.cli import interesting, rtu_pair, short_question  # noqa: E402
+from buslock.cli import rtu_pair, short_question  # noqa: E402
 from buslock.config import load  # noqa: E402
-from buslock.solver import Solver  # noqa: E402
+from buslock.solver import Step  # noqa: E402
+from buslock.wave import Capture  # noqa: E402
 
 ASSETS = ROOT / "docs" / "assets"
 COURSE = ROOT / "coursework"
 
 
+STEEL_DARK = (96, 104, 106)
+WIDE = 620
+"""Units of the protocol pictures. They are narrower than the films, so that the text stays readable on a phone."""
+
+Part = tuple[float, float, str, Color]
+
+
+def _strip(s: Screen, box: Box, view: tuple[float, float], parts: list[Part], name: str) -> None:
+    """A row of coloured boxes on the time axis of the waveform above it."""
+    s.text(box.x - 6, box.y + (box.h - 13) // 2, name, "small", BLACK, anchor="ra")
+    row = Screen(box.w, box.h, WHITE)
+    for begin, end, text, color in parts:
+        x0, x1 = (round((t - view[0]) / (view[1] - view[0]) * box.w) for t in (begin, end))
+        row.d.rectangle([x0, 0, x1 - 1, box.h - 1], fill=color, outline=WHITE)
+        ink = WHITE if color in (INDIGO, SEA, VIOLET, RED_BIT, STEEL_DARK) else BLACK
+        lines = text.split("\n")
+        for i, line in enumerate(lines):
+            font = next((f for f in ("uib", "small") if row.width(line, f) <= x1 - x0 - 2), None)
+            if font:
+                y = (box.h - 14 * len(lines)) // 2 + 14 * i + 1
+                row.text((x0 + x1) // 2, y, line, font, ink, anchor="ma")
+    s.im.paste(row.im, (box.x, box.y))
+
+
+def _wave(s: Screen, box: Box, view: tuple[float, float], capture: Capture, traces: list, reads: list[float]) -> None:
+    """Traces one above the other, those with the same slot share a strip. Dotted lines show when a bit is read."""
+    s.scope_grid(box, 12, 4)
+    slots = 1 + max(slot for *_, slot in traces)
+    height = box.h // slots
+    a, b = (int(t * capture.rate) for t in view)
+    for time in reads:
+        x = box.x + round((time - view[0]) / (view[1] - view[0]) * box.w)
+        for y in range(box.y, box.b, 4):
+            s.d.point([(x, y), (x, y + 1)], fill=(150, 170, 172))
+    for channel, color, low, high, slot in traces:
+        place = Box(box.x, box.y + slot * height + 5, box.w, height - 10)
+        for shift in (0, 1):
+            s.plot(Box(place.x, place.y + shift, place.w, place.h), capture[channel][a:b], color, low, high)
+        left = Box(box.x - 60, place.y, 54, height)
+        s.text(left.r, place.y + (place.h - 13) // 2 + (0 if slots > 1 else -14 * _side(channel)), channel, "uib",
+               BLACK, anchor="ra")  # fmt: skip
+
+
+def _side(channel: str) -> int:
+    return {"CANH": 1, "CANL": -1}.get(channel, 0)
+
+
+def _paper(height: int, title: str, status: list[str]) -> tuple[Screen, Box]:
+    s = Screen(WIDE, height)
+    c = s.window(6, 6, WIDE - 12, height - 12, title, "scope", status=status)
+    s.rect(c, WHITE)
+    return s, Box(c.x + 62, c.y + 6, c.w - 68, c.h - 12)
+
+
 def protocols() -> None:
-    """The four waveforms with bits, fields and values under them."""
-    bench = Bench(load(), Wiring(noise=0.06), 3)
-    steps = list(Solver(bench).steps())
-    capture, step = interesting(steps, 1)
-    figure = scope.draw_uart(capture, step.decoded, step.settings)
-    okno(figure, ASSETS / "uart.png", "level 1, UART", "scope", ["9600 8E1", "S start bit, P parity bit, E stop bit"])
-    capture, step = interesting(steps, 2)
-    figure = scope.draw_spi(capture, step.decoded, step.settings)
-    okno(figure, ASSETS / "spi.png", "level 2, SPI", "scope", ["500 kbit/s, mode 1", "dashed: bits are read here"])
-    capture, step = interesting(steps, 3)
-    figure = scope.draw_can(capture, step.decoded[0], step.settings)
-    okno(figure, ASSETS / "can.png", "level 3, CAN", "scope", ["250 kbit/s", "red: stuffed bits, dots: sample points"])
+    """One picture for each level: the voltage, every bit in the colour of its field, and what it means."""
+    steps, bench = solve()
+    uart_picture(steps)
+    spi_picture(steps)
+    can_picture()
+    modbus_picture(bench)
+
+
+def uart_picture(steps: list[Step]) -> None:
+    """The two characters of the first key with start, data, parity and stop bit."""
+    step = next(s for s in reversed(steps) if (s.level, s.action) == (1, "read"))
+    line, capture = step.settings, step.capture
+    at = bytes(c.value & 255 for c in step.decoded).index(b"KEY=") + 4
+    chars = step.decoded[at : at + 2]
+    bit = line.bit_time
+    view = (chars[0].start - 0.5 * bit, chars[-1].end + 0.5 * bit)
+    bits, fields, values, reads = [], [], [], []
+    for char in chars:
+        ends = [char.start + k * bit for k in range(12)]
+        for k, value in enumerate(uart.char_bits(char.value, line)):
+            color = STEEL if k in (0, 10) else GOLD if k < 9 else VIOLET
+            bits.append((ends[k], ends[k + 1], str(value), color))
+            reads.append((ends[k] + ends[k + 1]) / 2)
+        fields += [(ends[0], ends[1], "S", STEEL), (ends[1], ends[9], "8 data bits, the lowest first", GOLD),
+                   (ends[9], ends[10], "P", VIOLET), (ends[10], ends[11], "E", STEEL)]  # fmt: skip
+        values.append((ends[0], ends[11], f'0x{char.value:02X} = "{chr(char.value)}"', INDIGO))
+    key = "".join(chr(c.value) for c in chars)
+    status = ["9600 8E1", f"two letters of KEY={key}", "S start, P parity, E stop, 104 us each"]
+    s, b = _paper(258, "level 1, UART", status)
+    _wave(s, Box(b.x, b.y, b.w, 104), view, capture, [("LOCK", GREEN, -0.4, 3.7, 0)], reads)
+    for i, (name, parts) in enumerate((("bits", bits), ("fields", fields), ("byte", values))):
+        _strip(s, Box(b.x, b.y + 110 + i * 26, b.w, 24), view, parts, name)
+    s.save(ASSETS / "uart.png")
+
+
+def spi_picture(steps: list[Step]) -> None:
+    """The two words of the second key on all four wires."""
+    step = next(s for s in reversed(steps) if (s.level, s.action) == (2, "read"))
+    line, capture = step.settings, step.capture
+    at = bytes(w.somi for w in step.decoded).index(b"KEY=", 8) + 4
+    found = step.decoded[at : at + 2]
+    half = line.bit_time / 2
+    view = (found[0].start - 3 * half, found[-1].end + 3 * half)
+    rows: dict[str, list[Part]] = {"SIMO": [], "SOMI": [], "words": []}
+    for word in found:
+        for name, value, color in (("SIMO", word.simo, STEEL), ("SOMI", word.somi, GOLD)):
+            for time, digit in zip(word.reads, spi.word_bits(value, line), strict=True):
+                rows[name].append((time - half, time + half, str(digit), color))
+        text = f'out 0x{word.simo:02X}, in 0x{word.somi:02X} = "{chr(word.somi)}"'
+        rows["words"].append((word.reads[0] - half, word.reads[-1] + half, text, INDIGO))
+    status = ["500 kbit/s, mode 1", "dotted: a falling edge of the clock, here both sides read a bit"]
+    s, b = _paper(320, "level 2, SPI", status)
+    traces = [(name, color, -0.3, 3.6, i) for i, (name, color) in enumerate(WIRES.items())]
+    _wave(s, Box(b.x, b.y, b.w, 168), view, capture, traces, [t for w in found for t in w.reads])
+    for i, (name, parts) in enumerate(rows.items()):
+        _strip(s, Box(b.x, b.y + 174 + i * 26, b.w, 24), view, parts, name)
+    s.save(ASSETS / "spi.png")
+
+
+def can_picture(text: str = "3E9#1F") -> None:
+    """A whole frame with the stuffed bits in red."""
+    clock = can.CanTiming(250e3, **can.FINE)
+    bench = Bench(load(), Wiring(noise=0.05), 3)
+    bench.lock.level = 3
+    capture, _ = bench.can_send(can.CanFrame.parse(text), clock)
+    (reading,) = can.decode(can.difference(capture), capture.rate, clock, can.DIFFERENTIAL)
+    frame, bits = reading.frame, []
+    fields: list[Part] = []
+    names = {"SOF": "S", "ID": "identifier", "RTR": "flags", "DLC": "length", "DATA": "data", "CRC": "checksum",
+             "ACK": "A", "EOF": "end"}  # fmt: skip
+    group = {"IDE": "RTR", "R0": "RTR", "CRC_DEL": "EOF", "ACK_DEL": "EOF"}
+    for name, part in groupby(reading.bits, key=lambda b: group.get(b.field, b.field)):
+        run = list(part)
+        bits += [(b.start, b.end, str(b.value), RED_BIT if b.stuff else FIELD_COLORS[b.field]) for b in run]
+        fields.append((run[0].start, run[-1].end, names[name] if len(run) > 1 or name in ("SOF", "ACK") else "",
+                       FIELD_COLORS[name]))  # fmt: skip
+    value = {"identifier": f"{frame.id:03X}", "flags": "data", "length": f"{frame.dlc}",
+             "data": frame.data.hex().upper(),
+             "checksum": f"{reading.crc_received:04X}, the same computed"}  # fmt: skip
+    values = [(a, b, value[name], color) for a, b, name, color in fields if name in value]
+    view = (reading.start - 1.2 * clock.bit_time, reading.end + 0.6 * clock.bit_time)
+    stuffed = sum(b.stuff for b in reading.bits)
+    status = ["250 kbit/s", f"red: {stuffed} stuffed bits, the receiver drops them", "A: another node has read it"]
+    s, b = _paper(272, f"level 3, CAN, frame {text}", status)
+    traces = [("CANH", CANH, 1.3, 3.7, 0), ("CANL", CANL, 1.3, 3.7, 0)]
+    _wave(s, Box(b.x, b.y, b.w, 118), view, capture, traces, [])
+    for i, (name, parts) in enumerate((("bits", bits), ("fields", fields), ("value", values))):
+        _strip(s, Box(b.x, b.y + 124 + i * 26, b.w, 24), view, parts, name)
+    s.save(ASSETS / "can.png")
+
+
+def modbus_picture(bench: Bench) -> None:
+    """A question for three registers and the answer."""
     line = bench.lock.config.modbus
     capture = bench.modbus_query(short_question(bench), line)
-    figure = scope.draw_modbus(capture, *rtu_pair(capture, line), line)
-    okno(figure, ASSETS / "modbus.png", "level 4, Modbus RTU", "scope", ["9600 8E1", "a question for three registers"])
+    asked, answered = rtu_pair(capture, line)
+
+    def parts(message, sizes: list[tuple[int, str, Color]]) -> list[Part]:
+        step, at, found = (message.end - message.start) / len(message.data), 0, []
+        for size, text, color in sizes:
+            found.append((message.start + at * step, message.start + (at + size) * step, text, color))
+            at += size
+        return found
+
+    q, a = asked.data, answered.data
+    head = [(1, f"id\n{q[0]}", INDIGO), (1, f"fn\n{q[1]:02d}", SEA)]
+    question = [*head, (2, f"from\n{int.from_bytes(q[2:4], 'big')}", GOLD),
+                (2, f"count\n{int.from_bytes(q[4:6], 'big')}", GOLD),
+                (2, "CRC\n" + q[-2:].hex(" ").upper(), VIOLET)]  # fmt: skip
+    body = [a[i : i + 2] for i in range(3, len(a) - 2, 2)]
+    answer = [*head, (1, f"len\n{a[2]}", SEA), *((2, f'{r.hex().upper()}\n"{r.decode()}"', GOLD) for r in body),
+              (2, "CRC\n" + a[-2:].hex(" ").upper(), VIOLET)]  # fmt: skip
+    pause = (asked.end, answered.start, "silence\n3.5 characters", LIGHT)
+    char = line.char_time
+    view = (asked.start - 0.6 * char, answered.end + 0.6 * char)
+    s, b = _paper(240, "level 4, Modbus RTU", ["9600 8E1", "a question for three registers, two letters in each"])
+    _wave(
+        s, Box(b.x, b.y, b.w, 120), view, capture, [("BRIDGE", CYAN, -0.4, 3.7, 0), ("LOCK", GREEN, -0.4, 3.7, 1)], []
+    )
+    _strip(s, Box(b.x, b.y + 126, b.w, 44), view, [*parts(asked, question), pause, *parts(answered, answer)], "bytes")
+    s.save(ASSETS / "modbus.png")
 
 
 def noise_and_clock(results: dict) -> None:
@@ -103,32 +283,42 @@ def spi_clock(results: dict) -> None:
          ["rate = LSPCLK / (SPIBRR + 1)", "SPIBRR from 3 to 127"])  # fmt: skip
 
 
-def _fitted(path: Path, crop: tuple[int, int, int, int], size: tuple[int, int]) -> Image.Image:
-    return Image.open(path).convert("RGB").crop(crop).resize(size, Image.LANCZOS)
+LEGEND = (
+    ((90, 255, 150), "red, blue", "UART and Modbus", "SCI_B, GPIO 18 and 19"),
+    ((255, 205, 90), "black", "SPI clock", "SPI_A, GPIO 60"),
+    ((255, 157, 181), "white, short", "SPI chip select", "SPI_A, GPIO 61"),
+    ((110, 215, 255), "green, brown", "SPI data, both ways", "SPI_A, GPIO 58 and 59"),
+    ((255, 214, 70), "red, yellow", "CANH and CANL", "CAN_B, header J12"),
+    ((235, 235, 235), "white, long", "ground", ""),
+)
 
 
 def stand() -> None:
-    """The boards, the model of the bridge, and its clock settings recomputed."""
-    s = Screen(840, 412)
-    pictures = []
-    c = s.window(8, 8, 318, 396, "stand.jpg", "camera_photo", status=["left: bridge, F28379D", "right: lock, F280049C"])
-    pictures.append((Box(c.x + 1, c.y + 1, c.w - 2, c.h - 2), "photos/stanowisko.jpg", (12, 0, 1588, 1931)))
-    c = s.window(334, 8, 498, 230, "most.slx", "chart", active=False, status=["Simulink, one direction of the bridge"])
-    pictures.append((Box(c.x + 1, c.y + 1, c.w - 2, c.h - 2), "diagrams/model_most.png", (0, 0, 1725, 0)))
-    c = s.window(334, 246, 498, 158, "buslock timing class", "term", active=False)
-    s.rect(Box(c.x + 1, c.y + 1, c.w - 2, c.h - 2), BLACK)
-    lines = [f"{'module':<14}{'clock':>7}{'wanted':>9}{'register':>10}{'rate':>9}  formula"]
-    for row in timing.CLASS_SETTINGS:
-        numbers = f"{row.clock / 1e6:>3g} MHz{row.wanted:>9.0f}{row.register:>10}{row.rate:>9}"
-        lines.append(f"{row.module:<14}{numbers}  {'same' if row.agrees else 'differs'}")
-    for i, text in enumerate(lines):
-        s.text(c.x + 7, c.y + 7 + i * 17, text, "mono", GREEN if i else (150, 158, 160), 13)
-    big = s.big(2)
-    for box, name, (x0, y0, x1, y1) in pictures:
-        size = (box.w * 2, box.h * 2)
-        y1 = y1 or round((x1 - x0) * size[1] / size[0])
-        big.paste(_fitted(COURSE / name, (x0, y0, x1, y1), size), (box.x * 2, box.y * 2))
-    big.save(ASSETS / "stand.png")
+    """The boards with their wires named, and the model of the bridge."""
+    s = Ostry(840, 470)
+    c = s.window(8, 8, 392, 454, "boards.jpg", "camera_photo",
+                 status=["left: bridge, LAUNCHXL-F28379D", "right: lock, LAUNCHXL-F280049C"])  # fmt: skip
+    box = Box(c.x + 1, c.y + 1, c.w - 2, c.h - 2)
+    s.foto(box, lit((0, 215, 1600, 215 + round(1600 * box.h / box.w)), (2 * box.w, 2 * box.h), None))
+    status = ["pins: our Simulink settings, CAN: names on the boards"]
+    c = s.window(408, 8, 424, 196, "wires.txt", "notepad", status=status)
+    s.sunken(c)
+    for i, (color, wires, what, pins) in enumerate(LEGEND):
+        y = c.y + 9 + i * 23
+        s.d.rectangle([c.x + 10, y + 1, c.x + 24, y + 13], fill=color, outline=BLACK)
+        s.text(c.x + 34, y, wires, "uib")
+        s.text(c.x + 124, y, what, "ui")
+        s.text(c.x + 264, y, pins, "ui")
+    c = s.window(
+        408, 212, 424, 250, "most.slx", "chart", active=False, status=["one direction of the bridge in Simulink"]
+    )
+    box = Box(c.x + 1, c.y + 1, c.w - 2, c.h - 2)
+    model = Image.open(COURSE / "diagrams" / "model_most.png").convert("RGB")
+    size = (2 * box.w, round(model.height * 2 * box.w / model.width))
+    page = Image.new("RGB", (2 * box.w, 2 * box.h), WHITE)
+    page.paste(model.resize(size, Image.LANCZOS), (0, max(0, (page.height - size[1]) // 2)))
+    s.foto(box, page)
+    Image.fromarray(s.gotowa()).save(ASSETS / "stand.png", optimize=True)
 
 
 def main() -> None:
