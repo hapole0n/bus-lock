@@ -9,7 +9,7 @@
 
 W listopadzie 2026 w trzyosobowym zespole otworzyliśmy zamek zrobiony z płytki TI LaunchPad. Ma cztery poziomy: UART,
 SPI, CAN i Modbus RTU, a każdy podaje swój klucz i ustawienia następnego. Tutaj to samo ćwiczenie jest programem: zamek ma
-kody, które sam wymyśliłem, przewody dają napięcia, a do tego są dekodery i solver. Otworzył 2400 z 2400 losowych zamków.
+wymyślone kody, przewody dają napięcia, a do tego są dekodery i solver. Otworzył 2400 z 2400 losowych zamków.
 
 Płytki na zdjęciu są prawdziwe. Światło na przewodach jest dorysowane, a sygnały na oscyloskopie pochodzą z symulacji.
 

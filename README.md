@@ -9,7 +9,7 @@
 
 In November 2026 our team of three opened a lock made of a TI LaunchPad board. It has four levels, UART, SPI, CAN and
 Modbus RTU, and every level sends its key and the settings of the next one. Here is that exercise in software: a lock
-with codes I invented, wires that give voltages, decoders and a solver. It opened 2,400 of 2,400 random locks.
+with invented codes, wires that give voltages, decoders and a solver. It opened 2,400 of 2,400 random locks.
 
 The boards in the photo are real. The light on their wires is drawn, and the signals on the scope are simulated.
 
