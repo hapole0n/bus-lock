@@ -44,19 +44,19 @@ pytest
 | Recordings of an ATmega32: a counter over SPI in all four clock modes | 25,416 words, 0 jumps |
 | Recordings of an MCP2515 board: CAN with 11 and 29 bit identifiers | 22 frames, all checksums correct |
 | Recordings of three Modbus RTU devices | 136 frames, all checksums correct |
-| Same result as the decoders of sigrok | 140 of 140 waveforms of mine, 23 of 26 recordings |
+| Same result as the decoders of sigrok | 140 of 140 generated waveforms, 23 of 26 recordings |
 | One wrong bit in a CAN frame, from the identifier to the checksum | 20,912 cases, 0 missed |
 | Clock settings from class against the formulas | 6 of 6 equal |
 
 The recordings come from the public domain collection [sigrok-dumps](tests/captures/README.md), I did not make them. In
 three of them sigrok gives a different result. In two SPI files it drops words because chip select rises in the same sample
-as the last clock edge; the counter in the data shows that none is missing in my output. The third is an NMEA 2000 bus with
+as the last clock edge; the counter in the data shows that none is missing here. The third is an NMEA 2000 bus with
 two samples per bit: I read 97 of 113 frames, sigrok 11.
 
 ![Noise and clock error that the decoders survive](docs/assets/noise_and_clock.png)
 
-With one sample per bit a UART decoder is free of mistakes up to 0.35 V RMS of noise. Mine takes the mean over the bit and
-gets to 1.2 V. On CAN the second wire moves the border from 0.25 V to 0.85 V.
+With one sample per bit a UART decoder is free of mistakes up to 0.35 V RMS of noise. The one here takes the mean over the
+bit and gets to 1.2 V. On CAN the second wire moves the border from 0.25 V to 0.85 V.
 
 ## The four levels
 
@@ -106,7 +106,7 @@ The usual 87.5 % leaves more time for long cables and allows only -1.1 to +3.3 %
 |---|---|---|
 | Lock | LAUNCHXL-F280049C, programmed for the exercise | `lock.py`, all keys and texts are invented |
 | Bridge to the PC | LAUNCHXL-F28379D, our Simulink models | `bench.py`, a virtual bridge |
-| Wires | real wires, read by the SCI, SPI and CAN modules of the chip | samples in volts, read by my decoders |
+| Wires | real wires, read by the SCI, SPI and CAN modules of the chip | samples in volts, read by the decoders here |
 | PC | a MATLAB script on a COM port | `buslock` in the terminal |
 | Result | all four levels in two classes | the table above |
 
@@ -125,7 +125,7 @@ The passwords and messages of the real lock are not in this repository, because 
 | Code, scope | The automatic threshold cut a silent line into two levels and read random words out of noise | A line without two clear levels has no edges |
 | Code, SPI | SPI has no checksum, so a message with one wrong letter was accepted | The solver waits for two equal copies |
 | Code, CAN | The bridge acknowledged a frame, decoded the samples again and then lost it in strong noise | The data come from the reading that gave the acknowledge |
-| Test vectors | My first file held the addresses of the Modbus registers instead of their values | The test lets the lock answer on simulated wires and compares the bytes |
+| Test vectors | The first file held the addresses of the Modbus registers instead of their values | The test lets the lock answer on simulated wires and compares the bytes |
 
 ![SPI rates for every divider of the clock](docs/assets/spi_clock.png)
 

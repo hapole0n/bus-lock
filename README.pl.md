@@ -44,19 +44,19 @@ pytest
 | Nagrania ATmega32: licznik wysyłany przez SPI we wszystkich czterech trybach zegara | 25 416 słów, 0 przeskoków |
 | Nagrania płytki MCP2515: CAN z identyfikatorami 11 i 29 bitów | 22 ramki, wszystkie sumy kontrolne poprawne |
 | Nagrania trzech urządzeń Modbus RTU | 136 ramek, wszystkie sumy kontrolne poprawne |
-| Ten sam wynik co w dekoderach sigrok | 140 z 140 moich przebiegów, 23 z 26 nagrań |
+| Ten sam wynik co w dekoderach sigrok | 140 z 140 wygenerowanych przebiegów, 23 z 26 nagrań |
 | Jeden błędny bit w ramce CAN, od identyfikatora do sumy kontrolnej | 20 912 przypadków, 0 przeoczonych |
 | Ustawienia zegarów z zajęć porównane ze wzorami | 6 z 6 zgodnych |
 
 Nagrania pochodzą ze zbioru [sigrok-dumps](tests/captures/README.md), który należy do domeny publicznej, ja ich nie robiłem.
 W trzech z nich sigrok daje inny wynik. W dwóch plikach SPI gubi słowa, bo sygnał wyboru układu rośnie w tej samej próbce,
-w której jest ostatnie zbocze zegara, a licznik w danych pokazuje, że u mnie nie brakuje żadnego. Trzecie nagranie to
+w której jest ostatnie zbocze zegara, a licznik w danych pokazuje, że tutaj nie brakuje żadnego. Trzecie nagranie to
 magistrala NMEA 2000 z dwiema próbkami na bit: ja czytam 97 ze 113 ramek, sigrok 11.
 
 ![Szum i błąd zegara, które wytrzymują dekodery](docs/assets/noise_and_clock.png)
 
-Dekoder UART, który bierze jedną próbkę na bit, nie myli się do 0,35 V szumu (RMS). Mój liczy średnią z całego bitu
-i wytrzymuje 1,2 V. W CAN drugi przewód przesuwa tę granicę z 0,25 V na 0,85 V.
+Dekoder UART, który bierze jedną próbkę na bit, nie myli się do 0,35 V szumu (RMS). Ten tutaj liczy średnią z całego
+bitu i wytrzymuje 1,2 V. W CAN drugi przewód przesuwa tę granicę z 0,25 V na 0,85 V.
 
 ## Cztery poziomy
 
@@ -107,7 +107,7 @@ się go po `pip install -e ".[assets]"` poleceniem `jupyter execute notebooks/ca
 |---|---|---|
 | Zamek | LAUNCHXL-F280049C z programem przygotowanym do ćwiczenia | `lock.py`, wszystkie klucze i teksty są wymyślone |
 | Most do komputera | LAUNCHXL-F28379D, nasze modele w Simulinku | `bench.py`, most wirtualny |
-| Przewody | prawdziwe, czytały je moduły SCI, SPI i CAN procesora | próbki napięć, czytają je moje dekodery |
+| Przewody | prawdziwe, czytały je moduły SCI, SPI i CAN procesora | próbki napięć, czytają je dekodery z tego repozytorium |
 | Komputer | skrypt w MATLAB-ie na porcie COM | `buslock` w terminalu |
 | Wynik | wszystkie cztery poziomy w dwa terminy | tabela powyżej |
 
